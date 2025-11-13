@@ -203,3 +203,205 @@ class Factura(models.Model):
 - `habitacion.internaciones` - Internaciones en una habitación
 
 Este modelo está listo para usar con Django y sigue las mejores prácticas del framework.
+
+## convertir modelo a sql
+Aquí está el código SQL equivalente para el modelo Django, compatible con MySQL/MariaDB:
+
+```sql
+-- Crear la base de datos
+CREATE DATABASE hospital_management;
+USE hospital_management;
+
+-- Tabla Paciente
+CREATE TABLE Paciente (
+    id_paciente INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    fecha_nacimiento DATE NOT NULL,
+    genero CHAR(1) NOT NULL CHECK (genero IN ('M', 'F', 'O')),
+    direccion VARCHAR(255) NOT NULL,
+    telefono VARCHAR(20) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    num_seguro_social VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Tabla Medico
+CREATE TABLE Medico (
+    id_medico INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    especialidad VARCHAR(100) NOT NULL,
+    telefono VARCHAR(20) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    licencia_medica VARCHAR(50) NOT NULL UNIQUE,
+    salario DECIMAL(10,2) NOT NULL,
+    fecha_contratacion DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Tabla Habitacion
+CREATE TABLE Habitacion (
+    id_habitacion INT AUTO_INCREMENT PRIMARY KEY,
+    numero_habitacion VARCHAR(10) NOT NULL UNIQUE,
+    tipo_habitacion VARCHAR(50) NOT NULL CHECK (tipo_habitacion IN ('individual', 'doble', 'suite', 'uci')),
+    estado_habitacion VARCHAR(50) NOT NULL CHECK (estado_habitacion IN ('disponible', 'ocupada', 'mantenimiento', 'limpieza')),
+    costo_diario DECIMAL(10,2) NOT NULL,
+    capacidad INT NOT NULL,
+    descripcion TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Tabla Cita
+CREATE TABLE Cita (
+    id_cita INT AUTO_INCREMENT PRIMARY KEY,
+    id_paciente INT NOT NULL,
+    id_medico INT NOT NULL,
+    fecha_cita DATE NOT NULL,
+    hora_cita TIME NOT NULL,
+    motivo TEXT NOT NULL,
+    estado_cita VARCHAR(50) NOT NULL CHECK (estado_cita IN ('programada', 'confirmada', 'completada', 'cancelada', 'no_asistio')),
+    comentarios TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_paciente) REFERENCES Paciente(id_paciente) ON DELETE CASCADE,
+    FOREIGN KEY (id_medico) REFERENCES Medico(id_medico) ON DELETE CASCADE,
+    INDEX idx_fecha_hora (fecha_cita, hora_cita),
+    INDEX idx_paciente (id_paciente),
+    INDEX idx_medico (id_medico)
+);
+
+-- Tabla Historial_Medico
+CREATE TABLE Historial_Medico (
+    id_historial INT AUTO_INCREMENT PRIMARY KEY,
+    id_paciente INT NOT NULL,
+    fecha_registro DATETIME DEFAULT CURRENT_TIMESTAMP,
+    diagnostico TEXT NOT NULL,
+    tratamiento TEXT NOT NULL,
+    medicamentos TEXT NOT NULL,
+    notas TEXT,
+    id_medico_tratante INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_paciente) REFERENCES Paciente(id_paciente) ON DELETE CASCADE,
+    FOREIGN KEY (id_medico_tratante) REFERENCES Medico(id_medico) ON DELETE CASCADE,
+    INDEX idx_paciente (id_paciente),
+    INDEX idx_medico (id_medico_tratante),
+    INDEX idx_fecha_registro (fecha_registro)
+);
+
+-- Tabla Internacion
+CREATE TABLE Internacion (
+    id_internacion INT AUTO_INCREMENT PRIMARY KEY,
+    id_paciente INT NOT NULL,
+    id_habitacion INT NOT NULL,
+    fecha_ingreso DATETIME NOT NULL,
+    fecha_salida DATETIME NULL,
+    diagnostico_ingreso TEXT NOT NULL,
+    costo_total DECIMAL(10,2) NULL,
+    observaciones TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_paciente) REFERENCES Paciente(id_paciente) ON DELETE CASCADE,
+    FOREIGN KEY (id_habitacion) REFERENCES Habitacion(id_habitacion) ON DELETE CASCADE,
+    INDEX idx_paciente (id_paciente),
+    INDEX idx_habitacion (id_habitacion),
+    INDEX idx_fecha_ingreso (fecha_ingreso),
+    INDEX idx_fecha_salida (fecha_salida)
+);
+
+-- Tabla Factura
+CREATE TABLE Factura (
+    id_factura INT AUTO_INCREMENT PRIMARY KEY,
+    id_paciente INT NOT NULL,
+    fecha_emision DATE DEFAULT (CURRENT_DATE),
+    total_factura DECIMAL(10,2) NOT NULL,
+    estado_pago VARCHAR(50) NOT NULL DEFAULT 'pendiente' CHECK (estado_pago IN ('pendiente', 'pagado', 'parcial', 'vencido', 'cancelado')),
+    fecha_vencimiento DATE NOT NULL,
+    id_internacion INT NULL,
+    id_cita INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_paciente) REFERENCES Paciente(id_paciente) ON DELETE CASCADE,
+    FOREIGN KEY (id_internacion) REFERENCES Internacion(id_internacion) ON DELETE CASCADE,
+    FOREIGN KEY (id_cita) REFERENCES Cita(id_cita) ON DELETE CASCADE,
+    INDEX idx_paciente (id_paciente),
+    INDEX idx_fecha_emision (fecha_emision),
+    INDEX idx_estado_pago (estado_pago),
+    INDEX idx_internacion (id_internacion),
+    INDEX idx_cita (id_cita)
+);
+
+-- Índices adicionales para mejorar el rendimiento
+CREATE INDEX idx_paciente_nombre_apellido ON Paciente(nombre, apellido);
+CREATE INDEX idx_medico_nombre_apellido ON Medico(nombre, apellido);
+CREATE INDEX idx_medico_especialidad ON Medico(especialidad);
+CREATE INDEX idx_habitacion_estado ON Habitacion(estado_habitacion);
+CREATE INDEX idx_habitacion_tipo ON Habitacion(tipo_habitacion);
+CREATE INDEX idx_cita_estado ON Cita(estado_cita);
+CREATE INDEX idx_factura_vencimiento ON Factura(fecha_vencimiento);
+
+-- Insertar datos de ejemplo
+INSERT INTO Paciente (nombre, apellido, fecha_nacimiento, genero, direccion, telefono, email, num_seguro_social) VALUES
+('Juan', 'Pérez', '1985-03-15', 'M', 'Calle Principal 123', '+1234567890', 'juan.perez@email.com', 'SSN123456789'),
+('María', 'Gómez', '1990-07-22', 'F', 'Avenida Central 456', '+0987654321', 'maria.gomez@email.com', 'SSN987654321');
+
+INSERT INTO Medico (nombre, apellido, especialidad, telefono, email, licencia_medica, salario, fecha_contratacion) VALUES
+('Carlos', 'Rodríguez', 'Cardiología', '+1122334455', 'carlos.rodriguez@hospital.com', 'LM123456', 75000.00, '2020-01-15'),
+('Ana', 'López', 'Pediatría', '+5566778899', 'ana.lopez@hospital.com', 'LM654321', 68000.00, '2019-03-20');
+
+INSERT INTO Habitacion (numero_habitacion, tipo_habitacion, estado_habitacion, costo_diario, capacidad, descripcion) VALUES
+('101', 'individual', 'disponible', 150.00, 1, 'Habitación individual con baño privado'),
+('102', 'doble', 'disponible', 200.00, 2, 'Habitación doble para dos pacientes');
+
+-- Consultas útiles para verificar la estructura
+SHOW TABLES;
+
+DESCRIBE Paciente;
+DESCRIBE Medico;
+DESCRIBE Cita;
+DESCRIBE Historial_Medico;
+DESCRIBE Habitacion;
+DESCRIBE Internacion;
+DESCRIBE Factura;
+```
+
+## Características implementadas en el SQL:
+
+### 1. **Tipos de datos equivalentes:**
+- `AutoField` → `AUTO_INCREMENT`
+- `CharField` → `VARCHAR`
+- `DateField` → `DATE`
+- `DateTimeField` → `DATETIME`
+- `DecimalField` → `DECIMAL`
+- `TextField` → `TEXT`
+- `EmailField` → `VARCHAR` (con validación por aplicación)
+
+### 2. **Restricciones y validaciones:**
+- `CHECK` constraints para campos con opciones predefinidas
+- `UNIQUE` para campos únicos
+- `NOT NULL` para campos obligatorios
+- `DEFAULT` values para campos automáticos
+
+### 3. **Relaciones foreign key:**
+- `ON DELETE CASCADE` para eliminar registros relacionados
+- Índices en todas las claves foráneas para mejor rendimiento
+
+### 4. **Características adicionales:**
+- Campos `created_at` y `updated_at` para auditoría
+- Índices compuestos para consultas frecuentes
+- Datos de ejemplo para testing
+
+### 5. **Índices optimizados:**
+- Índices en campos de búsqueda frecuente
+- Índices compuestos para consultas por fecha
+- Índices en campos de estado para filtros rápidos
+
+Este script SQL crea una base de datos completa y normalizada para el sistema de gestión hospitalaria, manteniendo todas las relaciones y restricciones del modelo Django original.
+
+## [dbdesigner](https://erd.dbdesigner.net/)
+<img width="647" height="632" alt="image" src="https://github.com/user-attachments/assets/38149ab4-94aa-451e-8e3a-399bb5ece810" />
+
